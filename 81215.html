@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-POP 1A2B Challenge - Cool Black</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --accent-color: #ff0055; /* 酷炫粉紅點綴 */
+            --text-color: #ffffff;
+            --glass-bg: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background 0.5s ease;
+        }
+
+        /* 旋轉 CD 背景容器 */
+        .cd-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: -1;
+            opacity: 0.3;
+            perspective: 1000px;
+        }
+
+        .cd {
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0,0,0,0.1) 15%, rgba(0,0,0,0.8) 100%);
+            border: 5px solid #333;
+            animation: spin 10s linear infinite;
+            box-shadow: 0 0 50px rgba(255, 0, 85, 0.2);
+            background-size: cover;
+            background-position: center;
+        }
+
+        .cd::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            background: var(--bg-color);
+            border-radius: 50%;
+            border: 4px solid #444;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* 遊戲主介面 */
+        .game-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            padding: 2rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        h1 { font-size: 1.5rem; margin-bottom: 0.5rem; letter-spacing: 2px; }
+        .album-info { font-size: 0.9rem; color: var(--accent-color); margin-bottom: 1.5rem; }
+
+        input {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid var(--accent-color);
+            border-radius: 10px;
+            color: white;
+            padding: 10px;
+            font-size: 1.2rem;
+            width: 120px;
+            text-align: center;
+            outline: none;
+            margin-bottom: 1rem;
+        }
+
+        button {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+
+        button:hover { transform: scale(1.05); opacity: 0.9; }
+
+        .history {
+            margin-top: 1.5rem;
+            max-height: 150px;
+            overflow-y: auto;
+            text-align: left;
+            font-family: monospace;
+            padding-right: 5px;
+        }
+
+        .history-item {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* 自定義捲軸 */
+        .history::-webkit-scrollbar { width: 5px; }
+        .history::-webkit-scrollbar-thumb { background: var(--accent-color); }
+
+        .msg { margin-top: 10px; font-weight: bold; color: #00ffcc; }
+    </style>
+</head>
+<body>
+
+    <div class="cd-container">
+        <div id="cd-bg" class="cd"></div>
+    </div>
+
+    <div class="game-card">
+        <h1>1A2B CHALLENGE</h1>
+        <div id="album-display" class="album-info">Loading Album...</div>
+
+        <div>
+            <input type="text" id="guess-input" maxlength="4" placeholder="四位不重複數字">
+            <br>
+            <button onclick="makeGuess()">提交猜測</button>
+            <button onclick="initGame()" style="background:#444; margin-left:5px;">重開</button>
+        </div>
+
+        <div id="message" class="msg"></div>
+
+        <div class="history" id="guess-history">
+            <!-- 猜測紀錄會出現在這裡 -->
+        </div>
+    </div>
+
+    <script>
+        // 根據來源彙整的 K-pop 專輯清單 [1, 3, 5, 7, 9]
+        const albums = [
+            { artist: "BLACKPINK", album: "DEADLINE", color: "#ff0055", song: "JUMP" },
+            { artist: "IVE", album: "Revive+", color: "#00aaff", song: "BANG BANG" },
+            { artist: "aespa", album: "LEMONADE", color: "#ccff00", song: "Whiplash" },
+            { artist: "LE SSERAFIM", album: "PUREFLOW pt.1", color: "#ffffff", song: "PUREFLOW" },
+            { artist: "Stray Kids", album: "Karma", color: "#ff4400", song: "Ceremony" },
+            { artist: "NMIXX", album: "Heavy Serenade", color: "#aa00ff", song: "DASH" }
+        ];
+
+        let answer = "";
+        let attempts = 0;
+
+        function initGame() {
+            // 隨機換團與專輯資訊
+            const randomAlbum = albums[Math.floor(Math.random() * albums.length)];
+            document.getElementById('album-display').innerText = `NOW PLAYING: ${randomAlbum.artist} - ${randomAlbum.album} (${randomAlbum.song})`;
+            document.documentElement.style.setProperty('--accent-color', randomAlbum.color);
+            
+            // 隨機答案
+            let digits = "0123456789".split("");
+            digits.sort(() => Math.random() - 0.5);
+            answer = digits.slice(0, 4).join("");
+            
+            attempts = 0;
+            document.getElementById('guess-history').innerHTML = "";
+            document.getElementById('message').innerText = "遊戲開始！猜猜 4 個不重複的數字";
+            document.getElementById('guess-input').value = "";
+            console.log("Answer:", answer); // 測試用
+        }
+
+        function makeGuess() {
+            const input = document.getElementById('guess-input').value;
+            const msg = document.getElementById('message');
+
+            if (input.length !== 4 || new Set(input).size !== 4 || isNaN(input)) {
+                msg.innerText = "請輸入 4 位不重複的數字！";
+                msg.style.color = "#ff4444";
+                return;
+            }
+
+            attempts++;
+            let a = 0, b = 0;
+            for (let i = 0; i < 4; i++) {
+                if (input[i] === answer[i]) a++;
+                else if (answer.includes(input[i])) b++;
+            }
+
+            const result = `${a}A${b}B`;
+            const history = document.getElementById('guess-history');
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.innerHTML = `<span>#${attempts} 猜測: ${input}</span> <span>${result}</span>`;
+            history.prepend(item);
+
+            if (a === 4) {
+                msg.innerText = `🎉 答對了！總共猜了 ${attempts} 次。`;
+                msg.style.color = "#00ffcc";
+                // 成功後換下一首歌
+                setTimeout(initGame, 3000);
+            } else {
+                msg.innerText = "繼續努力！";
+                msg.style.color = "white";
+            }
+            document.getElementById('guess-input').value = "";
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
